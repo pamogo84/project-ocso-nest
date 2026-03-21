@@ -1,5 +1,5 @@
 export class CreateEmployeeDto {
-    id: number;
+    id: String;
     name: string;
     lastName: string;
     phoneNumber: string;
