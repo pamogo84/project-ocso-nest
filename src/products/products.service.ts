@@ -3,9 +3,16 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { v4 as uuid} from 'uuid';
 import { Product } from './entities/product.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { MESSAGES } from '@nestjs/core/constants';
 
 @Injectable()
 export class ProductsService {
+  constructor(
+    @InjectRepository(Product)
+    private productRepository: Repository<Product>
+  ){}
   private products: CreateProductDto[]= [
     {
       productId: uuid(),
@@ -29,20 +36,23 @@ export class ProductsService {
       provider: uuid(),
     }
   ]
+
+  
   create(createProductDto: CreateProductDto) {
-    createProductDto.productId = uuid();
-    this.products.push(createProductDto);
-    return createProductDto;
+    const product = this.productRepository.save(createProductDto)
+    return product;
   }
 
   findAll() {
-    return this.products;
+    return this.productRepository.find();
   }
 
   findOne(id: string) {
-    const productFound = this.products.filter((product)=>product.productId === id)[0]
-    if (!productFound) throw new NotFoundException()
-      return productFound;
+    const product = this.productRepository.findOneBy({
+      productId: id,
+    })
+    if (!product) throw new NotFoundException()
+      return product;
   }
 
   findByProvider(id: string){
@@ -51,18 +61,23 @@ export class ProductsService {
     return producstFound;
   }
 
-  update(id: string, updateProductDto: UpdateProductDto) {
-    let product = this.findOne(id)
-  
-    return {
-      ...product,
-      ...updateProductDto,
-    }
+  async update(id: string, updateProductDto: UpdateProductDto) {
+    const productToUpdate = await this.productRepository.preload({
+      productId: id,
+      ...updateProductDto
+    })
+    if (!productToUpdate) throw new NotFoundException()
+    this.productRepository.save(productToUpdate);
+    return productToUpdate;
   }
 
   remove(id: string) {
-    const { productId} = this.findOne(id)
-    this.products = this.products.filter((product) => product.productId !== productId)
-    return this.products;
+    this.findOne(id)
+    this.productRepository.delete({
+      productId: id,
+    })
+    return{
+      message: `Objeto con id ${id} eliminado`
+    }
   }
 }
